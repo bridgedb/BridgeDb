@@ -59,9 +59,23 @@ public class UniChemCapabilitiesTest {
 	}
 
 	@Test
-	public void testHMDBToPDBNotSupported() throws IDMapperException {
-		// BridgeDb has no data source yet for PDB ligands, like BNZ
+	public void testHMDBToPDBLigandSupported() throws IDMapperException {
+		assertTrue(capabilities.isMappingSupported(hmdb, DataSource.getExistingBySystemCode("Pdl")));
+	}
+
+	@Test
+	public void testHMDBToPDBStructureNotSupported() throws IDMapperException {
+		// UniChem has ligands, like BNZ, not PDB structures
 		assertFalse(capabilities.isMappingSupported(hmdb, DataSource.getExistingBySystemCode("Pd")));
+	}
+
+	@Test
+	public void testAllMappedSourcesKnown() throws IDMapperException {
+		// every UniChem source with a mapping must resolve to an existing DataSource
+		for (UniChemCapabilities.Source source : UniChemCapabilities.getSources(UniChem.DEFAULT_BASE_URL).values()) {
+			if (UniChemCapabilities.hasSystemCode(source))
+				assertNotNull(UniChemCapabilities.toDataSource(source), "No DataSource for UniChem source " + source.name);
+		}
 	}
 
 	@Test

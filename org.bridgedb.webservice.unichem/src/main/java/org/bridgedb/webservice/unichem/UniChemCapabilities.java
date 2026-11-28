@@ -60,18 +60,30 @@ final class UniChemCapabilities implements IDMapperCapabilities {
 
 	/**
 	 * UniChem source names (the "name" field) with a matching BridgeDb system code.
-	 * Sources not listed here are not available as DataSource.
+	 * Sources not listed here are not available as DataSource. Both rcsb_pdb and
+	 * pdbe use the PDB Chemical Component Dictionary codes, so they share one DataSource.
 	 */
 	private static final Map<String, String> SYSTEM_CODES = new HashMap<String, String>();
 	static {
+		SYSTEM_CODES.put("bindingdb", "Bnd");
 		SYSTEM_CODES.put("brenda", "Brl");
+		SYSTEM_CODES.put("CCDC", "Csd");
 		SYSTEM_CODES.put("chebi", "Ce");
 		SYSTEM_CODES.put("chembl", "Cl");
+		SYSTEM_CODES.put("clinicaltrials", "Ct");
 		SYSTEM_CODES.put("comptox", "Ect");
 		SYSTEM_CODES.put("drugbank", "Dr");
+		SYSTEM_CODES.put("drugcentral", "Dc");
+		SYSTEM_CODES.put("fdasrs", "Un");
+		SYSTEM_CODES.put("foodb", "Fdb");
 		SYSTEM_CODES.put("hmdb", "Ch");
 		SYSTEM_CODES.put("lipidmaps", "Lm");
+		SYSTEM_CODES.put("nmrshiftdb2", "Nmr");
+		SYSTEM_CODES.put("pdbe", "Pdl");
+		SYSTEM_CODES.put("probes_and_drugs", "Pad");
 		SYSTEM_CODES.put("pubchem", "Cpc");
+		SYSTEM_CODES.put("rcsb_pdb", "Pdl");
+		SYSTEM_CODES.put("surechembl", "Scl");
 		SYSTEM_CODES.put("swisslipids", "Sl");
 		SYSTEM_CODES.put("wikipedia", "Wi");
 	}
@@ -105,6 +117,14 @@ final class UniChemCapabilities implements IDMapperCapabilities {
 	static synchronized Map<Integer, Source> getSources(String baseUrl) throws IDMapperException {
 		if (sources == null) sources = Collections.unmodifiableMap(loadSources(baseUrl));
 		return sources;
+	}
+
+	/**
+	 * @param source a UniChem source
+	 * @return true when a BridgeDb system code is defined for this source
+	 */
+	static boolean hasSystemCode(Source source) {
+		return SYSTEM_CODES.containsKey(source.name);
 	}
 
 	/**
