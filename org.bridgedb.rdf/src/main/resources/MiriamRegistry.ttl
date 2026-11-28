@@ -3102,11 +3102,11 @@ The interactions include direct (physical) and indirect (functional) association
 <http://www.ebi.ac.uk/miriam/main/collections/MIR:00000264>
       a       dcat:CatalogRecord ;
       idot:idRegexPattern "^\\d+$"^^<http://www.w3.org/2001/XMLSchema#string> ;
-      idot:namespace "bindingDB"^^<http://www.w3.org/2001/XMLSchema#string> ;
+      idot:namespace "bindingdb"^^<http://www.w3.org/2001/XMLSchema#string> ;
       void:exampleResource
               "22360"^^<http://www.w3.org/2001/XMLSchema#string> ;
       void:inDataset <http://identifiers.org/registry/> ;
-      void:uriSpace <http://identifiers.org/bindingDB/> ;
+      void:uriSpace <http://identifiers.org/bindingdb/> ;
       dcat:description "BindingDB is a public, web-accessible database of measured binding affinities, focusing chiefly on the interactions of protein considered to be drug-targets with small, drug-like molecules."^^<http://www.w3.org/2001/XMLSchema#string> ;
       dcat:distribution <http://identifiers.org/miriam.resource/MIR:00100340#application/xhtml+xml> ;
       dcat:identifier "MIR:00000264"^^<http://www.w3.org/2001/XMLSchema#string> ;
