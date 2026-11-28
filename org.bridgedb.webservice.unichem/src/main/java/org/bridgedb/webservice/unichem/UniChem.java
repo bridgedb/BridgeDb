@@ -14,8 +14,17 @@
 //
 package org.bridgedb.webservice.unichem;
 
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.io.Reader;
+import java.net.HttpURLConnection;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 
@@ -28,10 +37,13 @@ import org.bridgedb.Xref;
 import org.bridgedb.impl.InternalUtils;
 import org.bridgedb.webservice.IDMapperWebservice;
 
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
+import com.google.gson.JsonParser;
+
 /**
  * IDMapper implementation for UniChem, the EBI compound identifier mapping service.
- *
- * <p>This is template code: the webservice calls are not implemented yet.
  */
 public class UniChem extends IDMapperWebservice
 {
@@ -55,7 +67,7 @@ public class UniChem extends IDMapperWebservice
 
 	private final String baseUrl;
 
-	private final IDMapperCapabilities capabilities;
+	private final UniChemCapabilities capabilities;
 
 	/**
 	 * @param baseUrl base Url, e.g. https://www.ebi.ac.uk/unichem/api/v1
@@ -98,19 +110,84 @@ public class UniChem extends IDMapperWebservice
 		return InternalUtils.mapMultiFromSingle(this, srcXrefs, tgtDataSources);
 	}
 
-	/** {@inheritDoc} */
+	/**
+	 * Maps the identifier with the UniChem compounds call. The result includes
+	 * the source identifier itself, as UniChem returns it too.
+	 * {@inheritDoc}
+	 */
 	public Set<Xref> mapID(Xref src,
 			DataSource... tgtDataSources) throws IDMapperException
 	{
-		// TODO: POST {baseUrl}/compounds with the source and compound identifier,
-		//   and convert the returned sources into Xrefs, filtered by tgtDataSources
-		return Collections.emptySet();
+		Set<DataSource> dsFilter = new HashSet<DataSource>();
+		if (tgtDataSources != null) dsFilter.addAll(Arrays.asList(tgtDataSources));
+
+		JsonObject json = findCompounds(src);
+		if (json == null) return Collections.emptySet();
+
+		Set<Xref> result = new HashSet<Xref>();
+		for (JsonElement compound : json.getAsJsonArray("compounds")) {
+			for (JsonElement element : compound.getAsJsonObject().getAsJsonArray("sources")) {
+				JsonObject source = element.getAsJsonObject();
+				DataSource ds = capabilities.getDataSource(source.get("id").getAsInt());
+				if (ds == null) continue; // a UniChem source without BridgeDb DataSource
+				if (dsFilter.size() == 0 || dsFilter.contains(ds)) {
+					result.add(new Xref(source.get("compoundId").getAsString(), ds));
+				}
+			}
+		}
+		return result;
 	}
 
 	/** {@inheritDoc} */
 	public boolean xrefExists(Xref xref) throws IDMapperException {
-		// TODO: check whether UniChem knows this compound
-		return false;
+		JsonObject json = findCompounds(xref);
+		return json != null && json.getAsJsonArray("compounds").size() > 0;
+	}
+
+	/**
+	 * Looks up a compound with the UniChem compounds call.
+	 * @param xref the identifier to look up
+	 * @return the JSON response, or null when the DataSource is not in UniChem or the
+	 *     compound was not found
+	 * @throws IDMapperException when the webservice could not be used
+	 */
+	private JsonObject findCompounds(Xref xref) throws IDMapperException {
+		if (xref == null || xref.getId() == null || xref.getDataSource() == null) return null;
+		Integer sourceID = capabilities.getSourceID(xref.getDataSource());
+		if (sourceID == null) return null;
+
+		JsonObject query = new JsonObject();
+		query.addProperty("compound", xref.getId());
+		query.addProperty("sourceID", sourceID);
+		query.addProperty("type", "sourceID");
+
+		HttpURLConnection con = null;
+		try {
+			con = (HttpURLConnection) URI.create(baseUrl + "/compounds").toURL().openConnection();
+			con.setRequestMethod("POST");
+			con.setRequestProperty("accept", "application/json");
+			con.setRequestProperty("Content-Type", "application/json");
+			con.setDoOutput(true);
+			try (OutputStream out = con.getOutputStream()) {
+				out.write(query.toString().getBytes(StandardCharsets.UTF_8));
+			}
+			int response = con.getResponseCode();
+			if (response != HttpURLConnection.HTTP_OK)
+				throw new IDMapperException("HTTP response from UniChem for " + xref + ": "
+					+ response + " - " + con.getResponseMessage());
+			try (Reader reader = new InputStreamReader(con.getInputStream(), StandardCharsets.UTF_8)) {
+				JsonObject json = JsonParser.parseReader(reader).getAsJsonObject();
+				String status = json.get("response").getAsString();
+				if ("Not found".equals(status)) return null;
+				if (!"Success".equals(status))
+					throw new IDMapperException("UniChem could not look up " + xref + ": " + status);
+				return json;
+			}
+		} catch (IOException | JsonParseException | IllegalStateException | NullPointerException e) {
+			throw new IDMapperException("Could not look up " + xref + " in UniChem", e);
+		} finally {
+			if (con != null) con.disconnect();
+		}
 	}
 
 }

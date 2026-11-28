@@ -93,6 +93,8 @@ final class UniChemCapabilities implements IDMapperCapabilities {
 
 	private Map<String, String> properties = new HashMap<String, String>();
 	private final Set<DataSource> dataSources;
+	private final Map<Integer, DataSource> dataSourceBySourceID = new HashMap<Integer, DataSource>();
+	private final Map<DataSource, Integer> sourceIDByDataSource = new HashMap<DataSource, Integer>();
 
 	/**
 	 * Capabilities for the UniChem IDMapper.
@@ -100,12 +102,31 @@ final class UniChemCapabilities implements IDMapperCapabilities {
 	 * @throws IDMapperException when the webservice was not available.
 	 */
 	UniChemCapabilities(String baseUrl) throws IDMapperException {
-		Set<DataSource> found = new HashSet<DataSource>();
 		for (Source source : getSources(baseUrl).values()) {
 			DataSource ds = toDataSource(source);
-			if (ds != null) found.add(ds);
+			if (ds == null) continue;
+			dataSourceBySourceID.put(source.id, ds);
+			// when several UniChem sources share a DataSource, query the one with the lowest ID
+			Integer current = sourceIDByDataSource.get(ds);
+			if (current == null || source.id < current) sourceIDByDataSource.put(ds, source.id);
 		}
-		this.dataSources = Collections.unmodifiableSet(found);
+		this.dataSources = Collections.unmodifiableSet(new HashSet<DataSource>(dataSourceBySourceID.values()));
+	}
+
+	/**
+	 * @param sourceID UniChem source ID
+	 * @return the matching DataSource, or null when BridgeDb has none
+	 */
+	DataSource getDataSource(int sourceID) {
+		return dataSourceBySourceID.get(sourceID);
+	}
+
+	/**
+	 * @param dataSource a BridgeDb DataSource
+	 * @return the UniChem source ID to query for this DataSource, or null when UniChem has none
+	 */
+	Integer getSourceID(DataSource dataSource) {
+		return sourceIDByDataSource.get(dataSource);
 	}
 
 	/**
