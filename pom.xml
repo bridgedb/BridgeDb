@@ -35,6 +35,7 @@
         <module>org.bridgedb.rdb.mysql</module>
   	<module>org.bridgedb.rdb.construct</module>
   	<module>org.bridgedb.webservice.bridgerest</module>
+  	<module>org.bridgedb.webservice.unichem</module>
   	<module>org.bridgedb.webservice.biomart</module>
   	<module>org.bridgedb.tools.batchmapper</module>
         <module>org.bridgedb.tools.qc</module>
