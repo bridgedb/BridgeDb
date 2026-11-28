@@ -14,9 +14,13 @@
 //
 package org.bridgedb.webservice.unichem;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.Map;
 
 import org.bridgedb.DataSource;
 import org.bridgedb.IDMapperException;
@@ -35,6 +39,29 @@ public class UniChemCapabilitiesTest {
 		hmdb = DataSource.getExistingBySystemCode("Ch");
 		capabilities = new UniChemCapabilities(UniChem.DEFAULT_BASE_URL);
 		assertNotNull(capabilities);
+	}
+
+	@Test
+	public void testSourcesLoadedOnce() throws IDMapperException {
+		Map<Integer, UniChemCapabilities.Source> sources = UniChemCapabilities.getSources(UniChem.DEFAULT_BASE_URL);
+		assertNotNull(sources);
+		assertSame(sources, UniChemCapabilities.getSources(UniChem.DEFAULT_BASE_URL));
+		assertSame(sources, UniChemCapabilities.getSources("http://localhost:1"), "Sources must not be downloaded again");
+		new UniChemCapabilities(UniChem.DEFAULT_BASE_URL);
+		assertSame(sources, UniChemCapabilities.getSources(UniChem.DEFAULT_BASE_URL));
+	}
+
+	@Test
+	public void testSources() throws IDMapperException {
+		Map<Integer, UniChemCapabilities.Source> sources = UniChemCapabilities.getSources(UniChem.DEFAULT_BASE_URL);
+		assertEquals("hmdb", sources.get(18).name);
+		assertEquals("rcsb_pdb", sources.get(3).name);
+	}
+
+	@Test
+	public void testHMDBToPDBNotSupported() throws IDMapperException {
+		// BridgeDb has no data source yet for PDB ligands, like BNZ
+		assertFalse(capabilities.isMappingSupported(hmdb, DataSource.getExistingBySystemCode("Pd")));
 	}
 
 	@Test

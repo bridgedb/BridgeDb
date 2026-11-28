@@ -64,6 +64,11 @@
 			<scope>compile</scope>
 		</dependency>
         <dependency>
+            <groupId>com.google.code.gson</groupId>
+            <artifactId>gson</artifactId>
+            <version>${gson.version}</version>
+        </dependency>
+        <dependency>
                 <groupId>org.bridgedb</groupId>
                 <artifactId>org.bridgedb.bio</artifactId>
                 <version>${project.parent.version}</version>

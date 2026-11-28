@@ -14,6 +14,13 @@
 //
 package org.bridgedb.webservice.unichem;
 
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.Reader;
+import java.net.HttpURLConnection;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -23,15 +30,57 @@ import org.bridgedb.DataSource;
 import org.bridgedb.IDMapperCapabilities;
 import org.bridgedb.IDMapperException;
 
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
+import com.google.gson.JsonParser;
+
 /**
  * Capabilities of the UniChem IDMapper.
  *
- * <p>This is template code: the webservice calls are not implemented yet.
+ * <p>The list of UniChem sources is downloaded only once per JVM, the first time
+ * an instance is created, and shared by all later instances.
  */
 final class UniChemCapabilities implements IDMapperCapabilities {
 
-	private final String baseUrl;
+	/** A single source, as listed by the UniChem /sources/ call. */
+	static final class Source {
+		final int id;
+		final String name;
+		final String label;
+		final String baseIdUrl;
+
+		Source(int id, String name, String label, String baseIdUrl) {
+			this.id = id;
+			this.name = name;
+			this.label = label;
+			this.baseIdUrl = baseIdUrl;
+		}
+	}
+
+	/**
+	 * UniChem source names (the "name" field) with a matching BridgeDb system code.
+	 * Sources not listed here are not available as DataSource.
+	 */
+	private static final Map<String, String> SYSTEM_CODES = new HashMap<String, String>();
+	static {
+		SYSTEM_CODES.put("brenda", "Brl");
+		SYSTEM_CODES.put("chebi", "Ce");
+		SYSTEM_CODES.put("chembl", "Cl");
+		SYSTEM_CODES.put("comptox", "Ect");
+		SYSTEM_CODES.put("drugbank", "Dr");
+		SYSTEM_CODES.put("hmdb", "Ch");
+		SYSTEM_CODES.put("lipidmaps", "Lm");
+		SYSTEM_CODES.put("pubchem", "Cpc");
+		SYSTEM_CODES.put("swisslipids", "Sl");
+		SYSTEM_CODES.put("wikipedia", "Wi");
+	}
+
+	/** UniChem sources by source ID, loaded once per JVM. */
+	private static Map<Integer, Source> sources = null;
+
 	private Map<String, String> properties = new HashMap<String, String>();
+	private final Set<DataSource> dataSources;
 
 	/**
 	 * Capabilities for the UniChem IDMapper.
@@ -39,8 +88,65 @@ final class UniChemCapabilities implements IDMapperCapabilities {
 	 * @throws IDMapperException when the webservice was not available.
 	 */
 	UniChemCapabilities(String baseUrl) throws IDMapperException {
-		this.baseUrl = baseUrl;
-		// TODO: load the UniChem sources (GET /sources) and map them to DataSources
+		Set<DataSource> found = new HashSet<DataSource>();
+		for (Source source : getSources(baseUrl).values()) {
+			DataSource ds = toDataSource(source);
+			if (ds != null) found.add(ds);
+		}
+		this.dataSources = Collections.unmodifiableSet(found);
+	}
+
+	/**
+	 * Returns the UniChem sources, downloading them on the first call in this JVM.
+	 * @param baseUrl base Url, only used on the first call
+	 * @return unmodifiable map of sources, by UniChem source ID
+	 * @throws IDMapperException when the webservice was not available.
+	 */
+	static synchronized Map<Integer, Source> getSources(String baseUrl) throws IDMapperException {
+		if (sources == null) sources = Collections.unmodifiableMap(loadSources(baseUrl));
+		return sources;
+	}
+
+	/**
+	 * @param source a UniChem source
+	 * @return the matching DataSource, or null when BridgeDb has none
+	 */
+	static DataSource toDataSource(Source source) {
+		String sysCode = SYSTEM_CODES.get(source.name);
+		if (sysCode == null || !DataSource.systemCodeExists(sysCode)) return null;
+		return DataSource.getExistingBySystemCode(sysCode);
+	}
+
+	private static Map<Integer, Source> loadSources(String baseUrl) throws IDMapperException {
+		HttpURLConnection con = null;
+		try {
+			con = (HttpURLConnection) URI.create(baseUrl + "/sources/").toURL().openConnection();
+			con.setRequestProperty("accept", "application/json");
+			int response = con.getResponseCode();
+			if (response != HttpURLConnection.HTTP_OK)
+				throw new IDMapperException("HTTP response from UniChem: " + response + " - " + con.getResponseMessage());
+			try (Reader reader = new InputStreamReader(con.getInputStream(), StandardCharsets.UTF_8)) {
+				JsonObject json = JsonParser.parseReader(reader).getAsJsonObject();
+				if (!"Success".equals(json.get("response").getAsString()))
+					throw new IDMapperException("UniChem did not return the sources: " + json.get("response"));
+				Map<Integer, Source> results = new HashMap<Integer, Source>();
+				for (JsonElement element : json.getAsJsonArray("sources")) {
+					JsonObject src = element.getAsJsonObject();
+					Source source = new Source(
+						src.get("sourceID").getAsInt(),
+						src.get("name").getAsString(),
+						src.get("nameLabel").getAsString(),
+						src.get("baseIdUrl").isJsonNull() ? null : src.get("baseIdUrl").getAsString()
+					);
+					results.put(source.id, source);
+				}
+				return results;
+			}
+		} catch (IOException | JsonParseException | IllegalStateException | NullPointerException e) {
+			throw new IDMapperException("Could not load the UniChem sources from " + baseUrl, e);
+		} finally {
+			if (con != null) con.disconnect();
+		}
 	}
 
 	/** {@inheritDoc} */
@@ -57,16 +163,14 @@ final class UniChemCapabilities implements IDMapperCapabilities {
 	public Set<DataSource> getSupportedSrcDataSources()
 		throws IDMapperException
 	{
-		// TODO: return the DataSources that correspond to UniChem sources
-		return new HashSet<DataSource>();
+		return dataSources;
 	}
 
 	/** {@inheritDoc} */
 	public Set<DataSource> getSupportedTgtDataSources()
 		throws IDMapperException
 	{
-		// TODO: return the DataSources that correspond to UniChem sources
-		return new HashSet<DataSource>();
+		return dataSources;
 	}
 
 	/** {@inheritDoc} */
@@ -77,7 +181,6 @@ final class UniChemCapabilities implements IDMapperCapabilities {
 	/** {@inheritDoc} */
 	public boolean isMappingSupported(DataSource src, DataSource tgt)
 	throws IDMapperException {
-		// TODO: true when both src and tgt are UniChem sources
-		return false;
+		return dataSources.contains(src) && dataSources.contains(tgt);
 	}
 }
