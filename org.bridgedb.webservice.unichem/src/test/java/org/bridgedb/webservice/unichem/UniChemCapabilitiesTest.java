@@ -26,8 +26,10 @@ import org.bridgedb.DataSource;
 import org.bridgedb.IDMapperException;
 import org.bridgedb.bio.DataSourceTxt;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
+@Tag("webservice")
 public class UniChemCapabilitiesTest {
 
 	private static UniChemCapabilities capabilities;
