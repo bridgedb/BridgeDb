@@ -14,9 +14,12 @@
 package org.bridgedb;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.io.StringReader;
 import java.net.MalformedURLException;
 import java.net.URL;
 import java.util.Arrays;
@@ -26,6 +29,8 @@ import java.util.Set;
 
 import org.bridgedb.file.IDMapperFile;
 import org.bridgedb.file.IDMapperText;
+import org.bridgedb.file.IDMappingReader;
+import org.bridgedb.file.IDMappingReaderFromDelimitedReader;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
@@ -95,6 +100,41 @@ public class TestFile {
         // non-existent id should just return empty list.
         assertEquals (0, idMapper.mapID(nonsense).size());
 
+	}
+
+	@Test
+	public void testBlankIds() throws IDMapperException
+	{
+		IDMapperFile idMapper = new IDMapperText(YEAST_IDS);
+
+		// Q0010 has an empty cell in the Entrez Gene column
+		Xref q0010 = new Xref("Q0010", ENSEMBL);
+		assertTrue (idMapper.xrefExists(q0010));
+		assertEquals (0, idMapper.mapID(q0010, ENTREZ).size());
+		assertFalse (idMapper.xrefExists(new Xref("", ENTREZ)));
+	}
+
+	@Test
+	public void testBlankIdsDoNotLinkRows() throws IDMapperException
+	{
+		String text = "Ensembl\tEntrez Gene\tEMBL\n" +
+				"G1\t\tE1\n" +
+				"G2\t \tE2,,E3\n" +
+				"G3\t3\tE3\n";
+		for (String idDelimiter : new String[] { null, "," })
+		{
+			IDMappingReader reader = new IDMappingReaderFromDelimitedReader(
+					new StringReader(text), "\t", idDelimiter, true);
+			reader.getDataSources();
+			Map<Xref, Set<Xref>> mappings = reader.getIDMappings();
+			assertEquals (new HashSet<Xref>(Arrays.asList(
+					new Xref("G1", ENSEMBL), new Xref("E1", EMBL))),
+					mappings.get(new Xref("G1", ENSEMBL)));
+			for (Xref ref : mappings.keySet())
+			{
+				assertFalse (ref.getId().trim().isEmpty());
+			}
+		}
 	}
 
 	@Disabled
