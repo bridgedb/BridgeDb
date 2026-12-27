@@ -213,11 +213,11 @@ public class IDMappingReaderFromDelimitedReader implements IDMappingReader {
             for (int i=0; i<n; i++) {
                 String str = strs[i];
                 if (regExIDDelimiter==null) {
-                    xrefs.add(new Xref(str, dataSources.get(i)));
+                    addXref(xrefs, str, dataSources.get(i));
                 } else {
                     String[] ids = str.split(regExIDDelimiter);
                     for (String id : ids) {
-                        xrefs.add(new Xref(id, dataSources.get(i)));
+                        addXref(xrefs, id, dataSources.get(i));
                     }
                 }
             }
@@ -228,6 +228,16 @@ public class IDMappingReaderFromDelimitedReader implements IDMappingReader {
         idMappingValid = true;
     }
     
+    /**
+     * Add a reference, unless the ID is blank. A blank cell means that there is
+     * no ID. If it was added, all rows with a blank cell would be linked.
+     */
+    private static void addXref(final Set<Xref> xrefs, final String id, final DataSource ds) {
+        if (!id.trim().isEmpty()) {
+            xrefs.add(new Xref(id, ds));
+        }
+    }
+
     /**
      * Add matched references.
      * @param xrefs matched references
